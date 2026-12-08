@@ -9,11 +9,13 @@ the values named by the order:
   CRM_AUTH_MODE              production      production (signed gateway headers) or dev
   CRM_GATEWAY_SECRET         (unset)         HMAC-SHA256 key, at least 16 characters
   CRM_GATEWAY_SKEW_SECONDS   300             allowed clock skew for the signed timestamp
+  CRM_ENV                    development     production refuses dev auth mode at startup
 
 Production is the default and it fails closed: a Settings object that cannot
 verify its gateway secret raises at construction time, so a misconfigured
 process stops before it serves a single request. Dev mode accepts bare identity
-headers, exists for local tests only, and logs a warning at startup.
+headers, exists for local tests only, logs a warning at startup, and is refused
+outright when CRM_ENV=production.
 
 Secrets are never read from files and never logged.
 """
@@ -21,11 +23,14 @@ Secrets are never read from files and never logged.
 from __future__ import annotations
 
 import os
+import logging
 from dataclasses import dataclass
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 AUTH_MODES = ("production", "dev")
 MIN_SECRET_LENGTH = 16
+
+_log = logging.getLogger("crm.auth")
 
 
 class ConfigError(RuntimeError):
@@ -67,6 +72,7 @@ class Settings:
     auth_mode: str = "production"
     gateway_secret: str | None = None
     gateway_skew_seconds: int = 300
+    environment: str = "development"
 
     def __post_init__(self) -> None:
         mode = (self.auth_mode or "").strip().lower()
@@ -77,6 +83,15 @@ class Settings:
         object.__setattr__(self, "auth_mode", mode)
         secret = (self.gateway_secret or "").strip()
         object.__setattr__(self, "gateway_secret", secret or None)
+        environment = (self.environment or "").strip().lower()
+        object.__setattr__(self, "environment", environment)
+        if mode == "dev":
+            if environment == "production":
+                raise ConfigError("refusing dev auth in production environment")
+            _log.warning(
+                "dev auth mode: bare identity headers are trusted; never run this "
+                "mode in production"
+            )
         if mode == "production" and len(secret) < MIN_SECRET_LENGTH:
             raise ConfigError(
                 "CRM_AUTH_MODE=production requires CRM_GATEWAY_SECRET with at least "
@@ -104,4 +119,6 @@ class Settings:
             auth_mode=(os.environ.get("CRM_AUTH_MODE") or "production").strip() or "production",
             gateway_secret=(os.environ.get("CRM_GATEWAY_SECRET") or "").strip() or None,
             gateway_skew_seconds=_int_env("CRM_GATEWAY_SKEW_SECONDS", 300, 1),
+            environment=(os.environ.get("CRM_ENV") or "development").strip()
+            or "development",
         )

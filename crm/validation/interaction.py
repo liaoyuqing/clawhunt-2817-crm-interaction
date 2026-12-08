@@ -162,11 +162,11 @@ def normalize_occurred_at(
 def clean_summary(raw: str) -> tuple[str, int]:
     """Clean a summary and count the masked segments.
 
-    Rules, in order: CRLF/CR -> LF; drop control characters except LF; mask
-    18-digit identity numbers, then mask 16-19 digit bank card numbers in the
-    already masked text (so one number is counted once); strip leading and
-    trailing whitespace; collapse three or more blank lines (four or more line
-    feeds) into one blank line.
+    Rules, in order: normalize line endings; strip leading and trailing
+    whitespace; drop control characters except LF; collapse three or more blank
+    lines (four or more line feeds) into one blank line; mask 18-digit identity
+    numbers; mask 16-19 digit bank card numbers in the already masked text (so
+    one number is counted once).
     """
     if raw is None:
         raise CrmError(
@@ -180,11 +180,11 @@ def clean_summary(raw: str) -> tuple[str, int]:
             {"reason": "not_a_string"},
         )
     text = raw.replace("\r\n", "\n").replace("\r", "\n")
+    text = text.strip()
     text = CONTROL_CHARS_RE.sub("", text)
+    text = BLANK_LINE_RUN_RE.sub("\n\n", text)
     text, id_hits = ID_CARD_RE.subn(MASK_TOKEN, text)
     text, card_hits = BANK_CARD_RE.subn(MASK_TOKEN, text)
-    text = text.strip()
-    text = BLANK_LINE_RUN_RE.sub("\n\n", text)
     return text, id_hits + card_hits
 
 

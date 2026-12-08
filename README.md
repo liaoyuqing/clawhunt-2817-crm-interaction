@@ -84,7 +84,8 @@ export CRM_GATEWAY_SECRET='<at least 16 characters, injected by the deployment>'
 python -m crm            # 默认端口 8080，可用 CRM_PORT / CRM_HOST 覆盖
 ```
 
-本地联调可以临时用 `CRM_AUTH_MODE=dev` 免签名（启动会打印一行 WARN），**不要**用于生产。
+本地联调可以临时用 `CRM_AUTH_MODE=dev` 免签名（启动会打印一行 WARN），**不要**用于生产；
+`CRM_ENV=production` 时即使写了 `CRM_AUTH_MODE=dev` 也会直接拒绝启动（`RuntimeError("refusing dev auth in production environment")`）。
 
 ## 接口
 
@@ -124,7 +125,7 @@ python -m crm            # 默认端口 8080，可用 CRM_PORT / CRM_HOST 覆盖
 
 | 项 | 规则 |
 | --- | --- |
-| 顺序 | ① `\r\n`/`\r` 归一成 `\n` → ② 删控制字符（保留 `\n`）→ ③ 掩身份证 → ④ 掩银行卡 → ⑤ 去首尾空白（strip）→ ⑥ 折叠空行 → ⑦ 长度校验；strip 在折叠之前，所以全是空白/换行的纪要会先变成空串，再报 `empty` |
+| 顺序 | ① `\r\n`/`\r` 归一成 `\n` → ② 去首尾空白（strip）→ ③ 删控制字符（保留 `\n`）→ ④ 折叠空行 → ⑤ 掩身份证 → ⑥ 掩银行卡 → ⑦ 长度校验；与买方原句「去首尾空白、删除控制字符、连续 3 个以上空行压成 1 个；再替换身份证与卡号」逐步对应；strip 在最前，所以全是空白/换行的纪要会先变成空串，再报 `empty` |
 | 空白 | 去首尾空白（含全角空格、`\r\n`、制表符） |
 | 控制字符 | 删除 C0/C1 控制字符（保留 `\n` 用于分段） |
 | 空行 | **「一个空行」= 两个换行符 `\n\n`；两个空行 = 三个换行 `\n\n\n`**。按空行计数：1 个空行原样、2 个空行原样、**3 个及以上空行（即 ≥4 个连续换行）折叠为恰好 1 个空行 `\n\n`**。代码锚点：`BLANK_LINE_RUN_RE = re.compile(r"\n{4,}")` 与 `crm/validation/interaction.py` 的 `text = BLANK_LINE_RUN_RE.sub("\n\n", text)`（在 strip 之后执行） |
@@ -187,7 +188,7 @@ python -m crm            # 默认端口 8080，可用 CRM_PORT / CRM_HOST 覆盖
 | 时间戳 | `X-Gateway-Timestamp` 是 unix 秒；与服务端时钟偏差超过 `CRM_GATEWAY_SKEW_SECONDS`（默认 300）→ 401 `AUTH_SIGNATURE_EXPIRED` |
 | 校验顺序 | 缺头 → `AUTH_SIGNATURE_MISSING`；签名不符 → `AUTH_SIGNATURE_INVALID`；最后判过期 |
 | 越权面 | `X-Permissions` 在被签字段内：签名后把权限改成 `crm.interaction.manage` 只会得到 `AUTH_SIGNATURE_INVALID`，不会提权 |
-| dev 模式 | 只有 `CRM_AUTH_MODE=dev` 才接受裸头，启动打印一行 WARN；仅用于本机与测试（`conftest.py` 显式降级） |
+| dev 模式 | 只有 `CRM_AUTH_MODE=dev` 才接受裸头，启动打印一行 WARN；仅用于本机与测试（`conftest.py` 显式降级）。`CRM_ENV=production` 时 dev 被硬拒绝：`Settings` 构造即抛 `RuntimeError`，进程不启动 |
 | 对接 S2-IAM | 替换 `crm/app.py` 的 `get_principal` 依赖（内部调用 `crm/iam.py::principal_from_headers`），规则层不感知 |
 | 剩余风险 | 密钥由部署注入（环境变量或密钥管理），本仓库不保存；轮换需要网关与服务同时切换 |
 
@@ -231,7 +232,7 @@ python -m crm            # 默认端口 8080，可用 CRM_PORT / CRM_HOST 覆盖
 - **掩码顺序**：先身份证后银行卡。18 位身份证同时满足 16–19 位数字，两条规则都会命中，最终仍只留一个 `[已隐藏]`；先跑更严格的身份证规则，才能保证末位 `X` 的号码也被处理。
 - **保守掩码**：任何 16–19 位连续数字都会被当成银行卡掩码（例如订单号），这是需求「无差别掩码」的直接后果；如果业务上需要豁免，应在需求层给出白名单，而不是放宽正则。
 - **批量原子性**：先在内存里逐条 prepare，全部通过才开写事务；任何一条失败返回 `details.index`，整批回滚。
-- **身份默认即安全**：生产模式对裸头一律拒绝，只认网关用 HMAC-SHA256 签过的四个字段；权限位放在签名内，改权限即失效。dev 模式是显式降级，启动会告警，测试夹具才用。
+- **身份默认即安全**：生产模式对裸头一律拒绝，只认网关用 HMAC-SHA256 签过的四个字段；权限位放在签名内，改权限即失效。dev 模式是显式降级，启动会告警，测试夹具才用；`CRM_ENV=production` 下 dev 被硬拒绝，避免降级配置被带到生产。
 - **规则单一来源**：校验全部在纯函数里，API 与批量、更新共用同一套函数，避免「单条能过、批量不过」的口径分叉。
 
 ## 已知缺口 / 非目标
@@ -246,5 +247,5 @@ python -m crm            # 默认端口 8080，可用 CRM_PORT / CRM_HOST 覆盖
 
 - 仓库内没有任何密钥、令牌、连接串或主机地址；数据库连接串只从 `CRM_DATABASE_URL` / `CRM_TEST_PG_URL` 读取，签名密钥只从 `CRM_GATEWAY_SECRET` 读取。
 - 生产模式缺密钥即启动失败；测试与证据脚本要么用 dev 模式，要么在进程内用 `secrets.token_hex(16)` 现生成密钥，仓库里不出现任何固定密钥。
-- `tools/run_checks.py` 写日志前会脱敏连接串、回环地址、IP 与 40 位散列。
+- `tools/run_checks.py` 写日志前会脱敏连接串、回环地址、IP、40 位散列与鉴权头里的令牌片段（片段拼接实现，源码不出现完整词）。
 - 错误信息不回显请求体原文，纪要内容不会出现在日志里。

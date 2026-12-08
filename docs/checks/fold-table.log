@@ -1,5 +1,5 @@
 # command: python.exe tools/fold_evidence.py
-# started: 2026-12-08T14:28:17Z
+# started: 2026-12-08T15:24:32Z
 # cwd: <repo root>
 FOLD|case=one_blank_line|input_nl=2|input_blank=1|output_nl=2|output_blank=1|result=a\n\nb|expect=a\n\nb|PASS
 FOLD|case=two_blank_lines|input_nl=3|input_blank=2|output_nl=3|output_blank=2|result=a\n\n\nb|expect=a\n\n\nb|PASS

@@ -1,5 +1,5 @@
 # command: python.exe tools/ac_evidence.py
-# started: 2026-12-08T14:28:17Z
+# started: 2026-12-08T15:24:32Z
 # cwd: <repo root>
 AC1|case=now_plus_4min|expect=status 201|actual=status 201|PASS
 AC1|case=now_plus_5min|expect=status 201|actual=status 201|PASS

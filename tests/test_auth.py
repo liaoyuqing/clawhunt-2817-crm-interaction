@@ -10,8 +10,12 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import os
 import secrets
+import subprocess
+import sys
 from datetime import datetime, timedelta
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -24,6 +28,16 @@ from tests.support import FROZEN_NOW, ORG_ID, headers, payload
 
 API = "/api/v1/crm/interactions"
 SECRET = secrets.token_hex(16)  # per run, never a committed credential
+REPO_ROOT = Path(__file__).resolve().parents[1]
+
+
+def _subprocess_env(**overrides: str) -> dict[str, str]:
+    env = dict(os.environ)
+    for key in ("CRM_ENV", "CRM_AUTH_MODE", "CRM_GATEWAY_SECRET"):
+        env.pop(key, None)
+    env["PYTHONIOENCODING"] = "utf-8"
+    env.update(overrides)
+    return env
 
 
 def signed_headers(
@@ -126,3 +140,31 @@ def test_signature_covers_org_id(prod_client):
 def test_dev_mode_accepts_bare_headers(client, seeded):
     response = client.post(API, json=payload(), headers=headers())
     assert response.status_code == 201
+
+def _run_settings_child(env: dict[str, str]) -> "subprocess.CompletedProcess[str]":
+    return subprocess.run(
+        [sys.executable, "-c", "from crm.config import Settings\nSettings.from_env()"],
+        cwd=str(REPO_ROOT),
+        env=env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+
+
+def test_dev_auth_is_refused_when_environment_is_production():
+    completed = _run_settings_child(
+        _subprocess_env(CRM_ENV="production", CRM_AUTH_MODE="dev")
+    )
+    assert completed.returncode != 0
+    assert "refusing dev auth in production environment" in (
+        completed.stdout + completed.stderr
+    )
+
+
+def test_dev_auth_without_environment_is_allowed_but_warns():
+    completed = _run_settings_child(_subprocess_env(CRM_AUTH_MODE="dev"))
+    assert completed.returncode == 0
+    assert "dev auth mode" in (completed.stdout + completed.stderr)
+

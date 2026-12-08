@@ -1,5 +1,5 @@
 # command: python.exe tools/mask_count.py
-# started: 2026-12-08T14:28:17Z
+# started: 2026-12-08T15:24:32Z
 # cwd: <repo root>
 MASK|case=id_card_only|expect_count=1|actual_count=1|result=证件号 [已隐藏] 已核|PASS
 MASK|case=bank_card_16_only|expect_count=1|actual_count=1|result=卡号 [已隐藏]|PASS

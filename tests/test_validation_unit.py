@@ -561,7 +561,7 @@ def test_blank_line_folding_keeps_one_blank_line_not_two():
     assert text.count("\n") == 2  # one blank line, not two
 
 
-def test_blank_line_folding_happens_after_strip_and_masking():
+def test_blank_line_folding_happens_before_masking():
     # Leading/trailing blank runs vanish under strip; the inner run still folds.
     text, _ = rules.clean_summary("\n\n  纪要 " + FAKE_ID_CARD + "  \n\n\n\n  ")
     assert text == "纪要 [已隐藏]"
@@ -594,4 +594,24 @@ def test_summary_length_is_measured_after_folding():
     assert kept.count("\n") == 3
     assert len(kept) == 5001
 
+
+# The buyer wrote the cleaning steps in a fixed order. These cases only pass
+# when the implementation follows that order: strip before control characters,
+# strip before folding, and masking as the last step.
+def test_cleaning_order_strip_runs_before_control_characters():
+    text, masked = rules.clean_summary("  \x07abc\x07  ")
+    assert text == "abc"
+    assert masked == 0
+
+
+def test_cleaning_order_strip_then_fold_keeps_one_inner_blank_line():
+    text, _ = rules.clean_summary("\n\n\n\nabc\n\n\n\ndef\n\n\n\n")
+    assert text == "abc\n\ndef"
+    assert not text.startswith("\n") and not text.endswith("\n")
+
+
+def test_cleaning_order_masking_is_the_last_step():
+    text, masked = rules.clean_summary("证件 " + FAKE_ID_CARD + "\n\n\n\n尾")
+    assert text == "证件 " + rules.MASK_TOKEN + "\n\n尾"
+    assert masked == 1
 

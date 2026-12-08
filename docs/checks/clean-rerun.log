@@ -5,13 +5,13 @@
 # exit code: 0
 # database url: supplied through the environment only, never written to disk
 # masking: credentials, hosts, drive paths and 40-char hashes replaced
-STEP|pytest-sqlite.log|exit=0
+﻿STEP|pytest-sqlite.log|exit=0
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
 =========================== short test summary info ===========================
 SKIPPED [1] tests\test_pg16.py:30: PG-only checks are skipped offline: timestamp with time zone storage and cross-database foreign key behaviour need a real PostgreSQL 16; set CRM_TEST_PG_URL to run them
 SKIPPED [1] tests\test_pg16.py:68: PG-only checks are skipped offline: timestamp with time zone storage and cross-database foreign key behaviour need a real PostgreSQL 16; set CRM_TEST_PG_URL to run them
-186 passed, 2 skipped, 1 warning in 1.79s
+191 passed, 2 skipped, 1 warning in 8.20s
 STEP|ac-evidence.log|exit=0
 AC4|case=system_summary_immutable|expect=status 409 code CRM_SUMMARY_IMMUTABLE|actual=status 409 code CRM_SUMMARY_IMMUTABLE|PASS
 ROWS=44 FAILED=0
@@ -53,6 +53,6 @@ STEP|pytest-pg16.log|exit=0
     from starlette.testclient import TestClient as TestClient  # noqa
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-188 passed, 1 warning in 58.90s
+193 passed, 1 warning in 73.31s (0:01:13)
 SUMMARY|pytest-sqlite=0|ac-evidence=0|fold-table=0|mask-count=0|auth-matrix=0|negctl=0|pytest-pg16=0
 RUN_CHECKS: PASS

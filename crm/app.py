@@ -14,7 +14,6 @@ Tests build the app with their own engine and never touch the environment.
 
 from __future__ import annotations
 
-import logging
 from typing import Any
 from uuid import UUID
 
@@ -50,11 +49,6 @@ def create_app(
 ) -> FastAPI:
     settings = settings or Settings.from_env()
     clock = clock or SystemClock()
-
-    if settings.dev_mode:
-        logging.getLogger("crm.auth").warning(
-            "dev auth mode: bare identity headers are trusted; never run this mode in production"
-        )
 
     if session_factory is None:
         if engine is None:
