@@ -1,5 +1,5 @@
 # command: python.exe tools/ac_evidence.py
-# started: 2026-12-08T12:55:05Z
+# started: 2026-12-08T13:37:32Z
 # cwd: <repo root>
 AC1|case=now_plus_4min|expect=status 201|actual=status 201|PASS
 AC1|case=now_plus_5min|expect=status 201|actual=status 201|PASS
@@ -49,4 +49,5 @@ ROWS=44 FAILED=0
 AC_EVIDENCE: PASS
 <path> StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
   from starlette.testclient import TestClient as TestClient  # noqa
+dev auth mode: bare identity headers are trusted; never run this mode in production
 EXIT=0

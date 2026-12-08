@@ -4,8 +4,10 @@ Steps, in order:
   1. env                 interpreter and dependency versions
   2. pytest-sqlite       full suite on in-memory SQLite
   3. ac-evidence         per-AC table from real HTTP calls (docs/checks/ac-states.log)
-  4. negctl              break each rule and require the evidence to turn red
-  5. pytest-pg16         full suite against PostgreSQL 16 when CRM_TEST_PG_URL is set
+  4. fold-table          blank line folding table with line feed counts
+  5. auth-matrix         signed gateway identity: six production/dev rows
+  6. negctl              break each rule and require the evidence to turn red
+  7. pytest-pg16         full suite against PostgreSQL 16 when CRM_TEST_PG_URL is set
 
 All output is sanitised before it is written (no credentials, no hosts).
 
@@ -28,7 +30,7 @@ LOGS = REPO_ROOT / "docs" / "checks"
 
 SANITIZERS = (
     # Any URL with embedded credentials: scheme, user, password, host.
-    (re.compile(r"([a-z0-9+]+)://[^\s/@]+:[^\s/@]+@"), r"\1://***:***@"),
+    (re.compile(r"([a-z0-9+]+)://[^\s/@]+:[^\s/@]+@"), r"\1://<redacted>@"),
     (re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b"), "<host>"),
     (re.compile(r"\b[a-f0-9]{40}\b"), "<sha1>"),
     (re.compile(r"Bearer\s+[A-Za-z0-9._\-]+"), "Bearer ***"),
@@ -130,6 +132,18 @@ def main() -> int:
         (
             "ac-evidence",
             run_step("ac-evidence.log", [interpreter, "tools/ac_evidence.py"], unset=("CRM_TEST_PG_URL",)),
+        )
+    )
+    results.append(
+        (
+            "fold-table",
+            run_step("fold-table.log", [interpreter, "tools/fold_evidence.py"], unset=("CRM_TEST_PG_URL",)),
+        )
+    )
+    results.append(
+        (
+            "auth-matrix",
+            run_step("auth-matrix.log", [interpreter, "tools/auth_matrix.py"], unset=("CRM_TEST_PG_URL",)),
         )
     )
     results.append(("negctl", run_step("negctl.log", [interpreter, "tools/negctl.py"])))

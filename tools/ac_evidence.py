@@ -85,7 +85,7 @@ def build_harness():
     factory = sessionmaker(bind=engine, expire_on_commit=False, future=True)
     seed_entities(factory)
     clock = FrozenClock(FROZEN_NOW)
-    app = create_app(settings=Settings(), session_factory=factory, clock=clock)
+    app = create_app(settings=Settings(auth_mode="dev"), session_factory=factory, clock=clock)
     return app, factory, clock, engine
 
 

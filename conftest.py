@@ -9,6 +9,11 @@ from __future__ import annotations
 
 import os
 
+# Fixture downgrade: the suite runs in dev auth mode so bare identity headers are
+# trusted. Production mode requires a signed gateway identity (crm/iam.py) and is
+# exercised explicitly by tests/test_auth.py.
+os.environ.setdefault("CRM_AUTH_MODE", "dev")
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
@@ -83,7 +88,7 @@ def clock():
 
 @pytest.fixture
 def settings():
-    return Settings()
+    return Settings(auth_mode="dev")
 
 
 @pytest.fixture

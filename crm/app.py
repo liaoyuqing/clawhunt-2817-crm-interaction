@@ -14,6 +14,7 @@ Tests build the app with their own engine and never touch the environment.
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 from uuid import UUID
 
@@ -50,6 +51,11 @@ def create_app(
     settings = settings or Settings.from_env()
     clock = clock or SystemClock()
 
+    if settings.dev_mode:
+        logging.getLogger("crm.auth").warning(
+            "dev auth mode: bare identity headers are trusted; never run this mode in production"
+        )
+
     if session_factory is None:
         if engine is None:
             if not settings.database_url:
@@ -80,7 +86,11 @@ def create_app(
             session.close()
 
     def get_principal(request: Request) -> Principal:
-        return principal_from_headers(request.headers)
+        return principal_from_headers(
+            request.headers,
+            settings=request.app.state.settings,
+            now=request.app.state.clock.now(),
+        )
 
     def get_service(request: Request, session: Session = Depends(get_session)) -> InteractionService:
         return InteractionService(session, request.app.state.settings, request.app.state.clock)
@@ -123,6 +133,13 @@ def create_app(
             "duration_required_types": ["call", "meeting"],
             "duration_forbidden_types": ["email"],
             "manage_permission": MANAGE_PERMISSION,
+            "auth_mode": current.auth_mode,
+            "auth_signed_headers": [
+                "X-Org-Id",
+                "X-Agent-Id",
+                "X-Permissions",
+                "X-Gateway-Timestamp",
+            ],
             "error_codes": sorted(
                 value
                 for name, value in vars(ErrorCode).items()

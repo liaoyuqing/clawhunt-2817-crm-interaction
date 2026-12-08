@@ -1,18 +1,18 @@
 # command: python.exe -m pytest -q -s
-# started: 2026-12-08T12:56:09Z
+# started: 2026-12-08T13:38:49Z
 # cwd: <repo root>
-...................................................................pg_version=PostgreSQL 16.16
+............................................................................pg_version=PostgreSQL 16.16
 occurred_at.data_type=timestamp with time zone
 stored=2026-12-08T12:00:00+00:00
 stored_offset=+00
 .stored_summary=证件 [已隐藏]
 stored_masked_count=1
-......................................................................................................
+...............................................................................................................
 ============================== warnings summary ===============================
 <clean venv>\Lib\site-packages\fastapi\testclient.py:1
   <path> StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
     from starlette.testclient import TestClient as TestClient  # noqa
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-170 passed, 1 warning in 57.78s
+188 passed, 1 warning in 70.50s (0:01:10)
 EXIT=0

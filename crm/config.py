@@ -3,9 +3,17 @@
 Every knob of the interaction write path is configurable and the defaults are
 the values named by the order:
 
-  CRM_DEFAULT_TZ            Asia/Shanghai   time zone used for naive datetime input
-  CRM_INTERACTION_EDIT_DAYS 7               edit window, in days, after creation
-  CRM_DATABASE_URL          (unset)         SQLAlchemy URL; only read by the app wiring
+  CRM_DEFAULT_TZ             Asia/Shanghai   time zone used for naive datetime input
+  CRM_INTERACTION_EDIT_DAYS  7               edit window, in days, after creation
+  CRM_DATABASE_URL           (unset)         SQLAlchemy URL; only read by the app wiring
+  CRM_AUTH_MODE              production      production (signed gateway headers) or dev
+  CRM_GATEWAY_SECRET         (unset)         HMAC-SHA256 key, at least 16 characters
+  CRM_GATEWAY_SKEW_SECONDS   300             allowed clock skew for the signed timestamp
+
+Production is the default and it fails closed: a Settings object that cannot
+verify its gateway secret raises at construction time, so a misconfigured
+process stops before it serves a single request. Dev mode accepts bare identity
+headers, exists for local tests only, and logs a warning at startup.
 
 Secrets are never read from files and never logged.
 """
@@ -15,6 +23,9 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+AUTH_MODES = ("production", "dev")
+MIN_SECRET_LENGTH = 16
 
 
 class ConfigError(RuntimeError):
@@ -53,10 +64,34 @@ class Settings:
     summary_max_len: int = 5000
     next_action_max_days: int = 180
     database_url: str | None = None
+    auth_mode: str = "production"
+    gateway_secret: str | None = None
+    gateway_skew_seconds: int = 300
+
+    def __post_init__(self) -> None:
+        mode = (self.auth_mode or "").strip().lower()
+        if mode not in AUTH_MODES:
+            raise ConfigError(
+                "CRM_AUTH_MODE must be one of production, dev; got {!r}".format(self.auth_mode)
+            )
+        object.__setattr__(self, "auth_mode", mode)
+        secret = (self.gateway_secret or "").strip()
+        object.__setattr__(self, "gateway_secret", secret or None)
+        if mode == "production" and len(secret) < MIN_SECRET_LENGTH:
+            raise ConfigError(
+                "CRM_AUTH_MODE=production requires CRM_GATEWAY_SECRET with at least "
+                "{} characters; refusing to start with unsigned identity headers".format(
+                    MIN_SECRET_LENGTH
+                )
+            )
 
     @property
     def tzinfo(self) -> ZoneInfo:
         return _zone(self.default_tz)
+
+    @property
+    def dev_mode(self) -> bool:
+        return self.auth_mode == "dev"
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -66,4 +101,7 @@ class Settings:
             default_tz=tz,
             edit_days=_int_env("CRM_INTERACTION_EDIT_DAYS", 7, 0),
             database_url=(os.environ.get("CRM_DATABASE_URL") or "").strip() or None,
+            auth_mode=(os.environ.get("CRM_AUTH_MODE") or "production").strip() or "production",
+            gateway_secret=(os.environ.get("CRM_GATEWAY_SECRET") or "").strip() or None,
+            gateway_skew_seconds=_int_env("CRM_GATEWAY_SKEW_SECONDS", 300, 1),
         )

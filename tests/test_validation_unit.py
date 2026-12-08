@@ -514,6 +514,7 @@ def test_prepare_write_reports_earliest_rule_first():
 
 
 def test_settings_reject_broken_values(monkeypatch):
+    monkeypatch.setenv("CRM_AUTH_MODE", "dev")  # isolate the value under test
     monkeypatch.setenv("CRM_DEFAULT_TZ", "Mars/Olympus")
     with pytest.raises(ConfigError):
         Settings.from_env()
@@ -529,3 +530,60 @@ def test_clock_advances_explicitly():
     assert clock.now() == FROZEN_NOW + timedelta(days=8)
     clock.freeze(FROZEN_NOW)
     assert clock.now() == FROZEN_NOW
+
+# --- blank line folding table -------------------------------------------------
+# One blank line is exactly two line feeds. The order says "three or more blank
+# lines collapse into one"; read as line feeds that means "\n{3,}" -> "\n\n",
+# which keeps exactly one blank line and never two. The table below pins both
+# the text and the line feed counts, so a change of reading cannot pass silently.
+
+FOLD_CASES = (
+    ("three_newlines", "a\n\n\nb", "a\n\nb", 3, 2),
+    ("four_newlines", "a\n\n\n\nb", "a\n\nb", 4, 2),
+    ("six_newlines", "a\n\n\n\n\n\nb", "a\n\nb", 6, 2),
+    ("two_newlines_unchanged", "a\n\nb", "a\n\nb", 2, 2),
+    ("single_newline_unchanged", "a\nb", "a\nb", 1, 1),
+)
+
+
+@pytest.mark.parametrize("case,raw,expected,in_nl,out_nl", FOLD_CASES)
+def test_blank_line_folding_table(case, raw, expected, in_nl, out_nl):
+    text, masked = rules.clean_summary(raw)
+    assert text == expected, case
+    assert (raw.count("\n"), text.count("\n")) == (in_nl, out_nl), case
+    assert masked == 0
+
+
+def test_blank_line_folding_keeps_one_blank_line_not_two():
+    text, _ = rules.clean_summary("a\n\n\n\n\nb")
+    assert text == "a\n\nb"
+    assert text.count("\n") == 2  # one blank line, not two
+
+
+def test_blank_line_folding_happens_after_strip_and_masking():
+    # Leading/trailing blank runs vanish under strip; the inner run still folds.
+    text, _ = rules.clean_summary("\n\n  纪要 " + FAKE_ID_CARD + "  \n\n\n\n  ")
+    assert text == "纪要 [已隐藏]"
+    assert "\n\n\n" not in text
+
+
+def test_blank_only_summary_is_empty_after_cleaning():
+    text, _ = rules.clean_summary("\n\n\n\n")
+    assert text == ""
+    error = expect_error(ErrorCode.SUMMARY_INVALID, 422, rules.validate_summary_length, text)
+    assert error.details["reason"] == "empty"
+    assert error.details["length"] == 0
+
+
+def test_summary_length_is_measured_after_folding():
+    # 2500 + 2 (folded run) + 2498 == exactly 5000 characters.
+    exactly = "a" * 2500 + "\n\n\n" + "b" * 2498
+    folded, _ = rules.clean_summary(exactly)
+    assert len(folded) == 5000
+    rules.validate_summary_length(folded, min_len=1, max_len=5000)
+    error = expect_error(
+        ErrorCode.SUMMARY_INVALID, 422, rules.validate_summary_length, folded + "c"
+    )
+    assert error.details["reason"] == "too_long"
+    assert error.details["length"] == 5001
+

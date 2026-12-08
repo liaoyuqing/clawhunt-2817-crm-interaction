@@ -29,6 +29,12 @@ class ErrorCode:
     UNAUTHENTICATED = "CRM_UNAUTHENTICATED"
     REQUEST_INVALID = "CRM_REQUEST_INVALID"
 
+    # Signed gateway identity (see crm/iam.py): production mode refuses an
+    # unsigned request instead of trusting bare X-Org-Id / X-Permissions.
+    AUTH_SIGNATURE_MISSING = "AUTH_SIGNATURE_MISSING"
+    AUTH_SIGNATURE_INVALID = "AUTH_SIGNATURE_INVALID"
+    AUTH_SIGNATURE_EXPIRED = "AUTH_SIGNATURE_EXPIRED"
+
 
 @dataclass
 class CrmError(Exception):

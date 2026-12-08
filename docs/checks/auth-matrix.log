@@ -1,0 +1,15 @@
+# command: python.exe tools/auth_matrix.py
+# started: 2026-12-08T13:37:33Z
+# cwd: <repo root>
+AUTH|case=bare_headers_claim_manage|expect=status 401 code AUTH_SIGNATURE_MISSING|actual=status 401 code AUTH_SIGNATURE_MISSING|PASS
+AUTH|case=forged_signature|expect=status 401 code AUTH_SIGNATURE_INVALID|actual=status 401 code AUTH_SIGNATURE_INVALID|PASS
+AUTH|case=permission_tampered|expect=status 401 code AUTH_SIGNATURE_INVALID|actual=status 401 code AUTH_SIGNATURE_INVALID|PASS
+AUTH|case=stale_timestamp|expect=status 401 code AUTH_SIGNATURE_EXPIRED|actual=status 401 code AUTH_SIGNATURE_EXPIRED|PASS
+AUTH|case=missing_secret_fails_closed|expect=RuntimeError|actual=RuntimeError|PASS
+AUTH|case=dev_mode_bare_headers|expect=status 201|actual=status 201|PASS
+AUTH_MATRIX: PASS
+ROWS=6 FAILED=0
+<path> StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+dev auth mode: bare identity headers are trusted; never run this mode in production
+EXIT=0

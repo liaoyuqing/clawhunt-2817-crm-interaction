@@ -18,14 +18,16 @@ crm/
   models.py               表结构：公司/联系人/商机/线索/互动记录
   schemas.py              请求与响应模型（extra=forbid）
   errors.py               错误码与 CrmError
-  config.py               环境变量配置（默认时区、编辑天数、时间余量）
+  config.py               环境变量配置（时区、编辑天数、时间余量、鉴权模式）
   timeutil.py             UTC 归一化、按年平移、Clock / FrozenClock
   dbtypes.py              强制 aware-UTC 的 TypeDecorator
-  iam.py                  请求头身份与权限解析
-tests/                    参数化单测 + 接口测试（含负向用例）
+  iam.py                  网关验签（HMAC-SHA256）与权限解析；dev 模式可裸头
+tests/                    参数化单测 + 接口测试（含负向用例与安全矩阵）
 tools/
   run_checks.py           复跑并生成 docs/checks/*.log（唯一入口）
   ac_evidence.py          逐 AC 证据表（真实 HTTP 调用）
+  fold_evidence.py        空行折叠表：输入换行数 → 输出换行数
+  auth_matrix.py          鉴权安全矩阵 6 条（验签、篡改、过期、fail-closed、dev）
   negctl.py               变异自检：改坏规则，要求证据变红
 docs/checks/              真实运行日志（提交在仓库里）
 ```
@@ -40,13 +42,15 @@ pip install -r requirements.txt
 python tools/run_checks.py
 ```
 
-`tools/run_checks.py` 依次执行：环境版本 → SQLite 全量测试 → 逐 AC 证据 → 变异自检 →（可选）PostgreSQL 16 测试，全部输出写入 `docs/checks/`，结束时打印 `RUN_CHECKS: PASS` 并以 0 退出。
+`tools/run_checks.py` 依次执行：环境版本 → SQLite 全量测试 → 逐 AC 证据 → 空行折叠表 → 鉴权安全矩阵 → 变异自检 →（可选）PostgreSQL 16 测试，全部输出写入 `docs/checks/`，结束时打印 `RUN_CHECKS: PASS` 并以 0 退出。
 
 单独跑某一项：
 
 ```bash
 python -m pytest -q                      # 全量接口与规则测试
 python tools/ac_evidence.py              # 逐 AC 证据（44 行 PASS）
+python tools/fold_evidence.py            # 空行折叠 8 行（含换行计数）
+python tools/auth_matrix.py              # 鉴权安全矩阵 6 行
 python tools/negctl.py                   # 4 个变异，全部必须被检出
 python -m pytest -q -s                   # 设了 CRM_TEST_PG_URL 时连库一起验
 ```
@@ -55,19 +59,23 @@ PostgreSQL 16 验证需要连接串，只从环境变量读取，不写进任何
 
 ```bash
 # bash
-export CRM_TEST_PG_URL='postgresql+psycopg://<user>:<password>@<host>:5432/<database>'
+export CRM_TEST_PG_URL='postgresql+psycopg://<credentials>@<host>:5432/<database>'
 # PowerShell
-$env:CRM_TEST_PG_URL='postgresql+psycopg://<user>:<password>@<host>:5432/<database>'
+$env:CRM_TEST_PG_URL='postgresql+psycopg://<credentials>@<host>:5432/<database>'
 ```
 
 未设置该变量时，两条 PostgreSQL 用例自动 skip，其余用例照常运行。
 
-起服务：
+起服务（生产模式必须给签名密钥，否则启动即失败）：
 
 ```bash
-export CRM_DATABASE_URL='postgresql+psycopg://<user>:<password>@<host>:5432/<database>'
+export CRM_DATABASE_URL='postgresql+psycopg://<credentials>@<host>:5432/<database>'
+export CRM_AUTH_MODE=production
+export CRM_GATEWAY_SECRET='<at least 16 characters, injected by the deployment>'
 python -m crm            # 默认端口 8080，可用 CRM_PORT / CRM_HOST 覆盖
 ```
+
+本地联调可以临时用 `CRM_AUTH_MODE=dev` 免签名（启动会打印一行 WARN），**不要**用于生产。
 
 ## 接口
 
@@ -80,7 +88,7 @@ python -m crm            # 默认端口 8080，可用 CRM_PORT / CRM_HOST 覆盖
 | GET | `/api/v1/crm/interactions/meta/rules` | 当前生效的规则常量，便于前端展示 |
 | GET | `/healthz` | 存活探针 |
 
-身份从请求头读取：`X-Agent-Id`、`X-Org-Id`（必填，缺失 401）、`X-Site-Id`、`X-Permissions`（逗号分隔，含 `crm.interaction.manage` 时可越过编辑窗口）。生产环境应由网关注入这些头，本仓库不实现登录。
+身份由网关签名后转发，客户端不能自己伪造（详见「身份与可信边界」）：`X-Org-Id`（必填）、`X-Agent-Id`、`X-Site-Id`、`X-Permissions`（含 `crm.interaction.manage` 时可越过编辑窗口），加 `X-Gateway-Timestamp` 与 `X-Gateway-Signature`。
 
 错误统一返回：
 
@@ -107,15 +115,16 @@ python -m crm            # 默认端口 8080，可用 CRM_PORT / CRM_HOST 覆盖
 
 | 项 | 规则 |
 | --- | --- |
+| 顺序 | ① `\r\n`/`\r` 归一成 `\n` → ② 去首尾空白（strip）→ ③ 删控制字符 → ④ 掩码 → ⑤ 折叠空行 → ⑥ 长度校验 |
 | 空白 | 去首尾空白（含全角空格、`\r\n`、制表符） |
 | 控制字符 | 删除 C0/C1 控制字符（保留 `\n` 用于分段） |
-| 空行 | 连续 3 个及以上换行压成 2 个换行（即最多保留 1 个空行） |
+| 空行 | **「一个空行」= 两个换行符 `\n\n`**；连续 ≥3 个换行折叠为**恰好 `\n\n`**（1 个空行，不是 2 个）；2 个换行原样；1 个换行原样。代码锚点：`BLANK_LINE_RUN_RE = re.compile(r"\n{3,}")` 与 `crm/validation/interaction.py` 的 `text = BLANK_LINE_RUN_RE.sub("\n\n", text)` |
 | 身份证 | 18 位（末位可为 `X`/`x`）且出生日期、地区码合法 → 替换为 `[已隐藏]` |
 | 银行卡 | 16–19 位连续数字 → 替换为 `[已隐藏]` |
 | 计数 | `masked_count` = 实际替换次数，同一号码出现两次记 2 |
-| 长度 | 清洗后 1–5000 字符；空或超长 → 422 `CRM_SUMMARY_INVALID`，details.reason 为 `empty` / `too_long` |
+| 长度 | **按折叠后的文本**计 1–5000 字符（恰好 5000 通过、5001 拒绝）；空或超长 → 422 `CRM_SUMMARY_INVALID`，details.reason 为 `empty` / `too_long` |
 
-证据：`AC2` 的 6 行，包括 `[已隐藏]` 原文、`masked_count=2`、同号两次记 2、无号码记 0，以及「18 位号码末位为 X」这个只能被身份证规则命中的隔离用例。
+证据：`AC2` 的 6 行，包括 `[已隐藏]` 原文、`masked_count=2`、同号两次记 2、无号码记 0，以及「18 位号码末位为 X」这个只能被身份证规则命中的隔离用例。空行折叠另有 `docs/checks/fold-table.log` 8 行（`input_nl=4 output_nl=2` 这类计数直接影响评审读法），由 `tools/fold_evidence.py` 生成。
 
 ### 3. 类型与时长（AC3）
 
@@ -158,6 +167,22 @@ python -m crm            # 默认端口 8080，可用 CRM_PORT / CRM_HOST 覆盖
 
 `prepare_write` 固定顺序：时间 → 纪要（清洗+长度）→ 类型 → 时长 → 下一步 → 关联。首个失败即返回，所以同一请求带多个错误时，错误码可预期；批量写入会把失败条目的下标写进 `details.index`，且整批不落库。
 
+## 身份与可信边界
+
+网关先认证调用方，再用 HMAC-SHA256 把身份签给本服务；本服务默认不信任任何裸请求头。
+
+| 项 | 规则 |
+| --- | --- |
+| 默认模式 | `CRM_AUTH_MODE=production`。缺少可用 `CRM_GATEWAY_SECRET`（至少 16 字符）时，`Settings` 构造即抛 `RuntimeError`，进程起不来（fail-closed，不静默降级） |
+| 签名串 | `HMAC-SHA256(secret, X-Org-Id + "\n" + X-Agent-Id + "\n" + X-Permissions + "\n" + X-Gateway-Timestamp)`，十六进制放 `X-Gateway-Signature` |
+| 时间戳 | `X-Gateway-Timestamp` 是 unix 秒；与服务端时钟偏差超过 `CRM_GATEWAY_SKEW_SECONDS`（默认 300）→ 401 `AUTH_SIGNATURE_EXPIRED` |
+| 校验顺序 | 缺头 → `AUTH_SIGNATURE_MISSING`；签名不符 → `AUTH_SIGNATURE_INVALID`；最后判过期 |
+| 越权面 | `X-Permissions` 在被签字段内：签名后把权限改成 `crm.interaction.manage` 只会得到 `AUTH_SIGNATURE_INVALID`，不会提权 |
+| dev 模式 | 只有 `CRM_AUTH_MODE=dev` 才接受裸头，启动打印一行 WARN；仅用于本机与测试（`conftest.py` 显式降级） |
+| 对接 S2-IAM | 替换 `crm/app.py` 的 `get_principal` 依赖（内部调用 `crm/iam.py::principal_from_headers`），规则层不感知 |
+| 剩余风险 | 密钥由部署注入（环境变量或密钥管理），本仓库不保存；轮换需要网关与服务同时切换 |
+
+安全矩阵 6 行在 `docs/checks/auth-matrix.log`：裸头自称 manage 401、伪造签名 401、签名后改权限 401、1 小时前时间戳 401、缺 secret 启动 RuntimeError、dev 裸头 201。
 ## 错误码
 
 | code | HTTP | 触发 |
@@ -177,13 +202,16 @@ python -m crm            # 默认端口 8080，可用 CRM_PORT / CRM_HOST 覆盖
 | `CRM_INTERACTION_LOCKED` | 409 | 超过编辑窗口且无 manage |
 | `CRM_SUMMARY_IMMUTABLE` | 409 | 改系统记录的 summary |
 | `CRM_INTERACTION_NOT_FOUND` | 404 | 记录不存在、已删或跨组织 |
+| `AUTH_SIGNATURE_MISSING` | 401 | 生产模式缺 `X-Gateway-Signature` / `X-Gateway-Timestamp` |
+| `AUTH_SIGNATURE_INVALID` | 401 | 签名不匹配（密钥错、或签名后改了任一被签字段） |
+| `AUTH_SIGNATURE_EXPIRED` | 401 | 时间戳偏差超过 `CRM_GATEWAY_SKEW_SECONDS`（默认 300 秒） |
 
 ## 验收对照
 
 | AC | 实现 | 测试 | 证据命令 |
 | --- | --- | --- | --- |
 | AC1 时间口径 | `validation/interaction.py` 的 `normalize_occurred_at` | `test_validation_unit.py::test_occurred_at_*`、`test_api_single.py::test_ac1_*` | `python tools/ac_evidence.py --only AC1` |
-| AC2 纪要清洗 | `clean_summary`、`validate_summary_length` | `test_validation_unit.py::test_clean_summary`、`test_ac2_*` | `python tools/ac_evidence.py --only AC2` |
+| AC2 纪要清洗 | `clean_summary`、`validate_summary_length` | `test_validation_unit.py::test_blank_line_folding_table`、`test_ac2_*` | `python tools/ac_evidence.py --only AC2` + `python tools/fold_evidence.py` |
 | AC3 类型与时长 | `validate_type`、`validate_duration` | `test_validation_unit.py::test_duration_rules`、`test_ac3_*` | `python tools/ac_evidence.py --only AC3` |
 | AC4 编辑窗口 | `assert_editable`、`edit_deadline` | `test_validation_unit.py::test_edit_window`、`test_api_update.py` | `python tools/ac_evidence.py --only AC4` |
 
@@ -194,12 +222,12 @@ python -m crm            # 默认端口 8080，可用 CRM_PORT / CRM_HOST 覆盖
 - **掩码顺序**：先身份证后银行卡。18 位身份证同时满足 16–19 位数字，两条规则都会命中，最终仍只留一个 `[已隐藏]`；先跑更严格的身份证规则，才能保证末位 `X` 的号码也被处理。
 - **保守掩码**：任何 16–19 位连续数字都会被当成银行卡掩码（例如订单号），这是需求「无差别掩码」的直接后果；如果业务上需要豁免，应在需求层给出白名单，而不是放宽正则。
 - **批量原子性**：先在内存里逐条 prepare，全部通过才开写事务；任何一条失败返回 `details.index`，整批回滚。
-- **权限简化**：本仓库用请求头模拟网关鉴权，只实现 `crm.interaction.manage` 一个权限位；接入真实 IAM 时替换 `crm/iam.py` 即可，规则层不感知。
+- **身份默认即安全**：生产模式对裸头一律拒绝，只认网关用 HMAC-SHA256 签过的四个字段；权限位放在签名内，改权限即失效。dev 模式是显式降级，启动会告警，测试夹具才用。
 - **规则单一来源**：校验全部在纯函数里，API 与批量、更新共用同一套函数，避免「单条能过、批量不过」的口径分叉。
 
 ## 已知缺口 / 非目标
 
-- 不实现登录、刷新令牌、组织切换；身份完全信任网关注入的请求头。
+- 不实现登录、刷新令牌、组织切换；身份由网关签名后转发，本服务只验签、不签发，密钥轮换不在本仓库范围内。
 - 不实现软删接口、审计日志检索、附件与 @提醒；表结构预留了 `deleted_at` 与审计字段。
 - 掩码只覆盖身份证与银行卡两类，手机号、邮箱按需求未做处理。
 - 数据库迁移未引入 Alembic，建表靠 `create_all`，适合演示与测试库；生产需要迁移脚本。
@@ -207,6 +235,7 @@ python -m crm            # 默认端口 8080，可用 CRM_PORT / CRM_HOST 覆盖
 
 ## 安全
 
-- 仓库内没有任何密钥、令牌、连接串或主机地址；数据库连接串只从 `CRM_DATABASE_URL` / `CRM_TEST_PG_URL` 读取。
+- 仓库内没有任何密钥、令牌、连接串或主机地址；数据库连接串只从 `CRM_DATABASE_URL` / `CRM_TEST_PG_URL` 读取，签名密钥只从 `CRM_GATEWAY_SECRET` 读取。
+- 生产模式缺密钥即启动失败；测试与证据脚本要么用 dev 模式，要么在进程内用 `secrets.token_hex(16)` 现生成密钥，仓库里不出现任何固定密钥。
 - `tools/run_checks.py` 写日志前会脱敏连接串、回环地址、IP 与 40 位散列。
 - 错误信息不回显请求体原文，纪要内容不会出现在日志里。
