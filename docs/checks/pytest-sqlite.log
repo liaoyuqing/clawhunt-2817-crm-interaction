@@ -1,5 +1,5 @@
 # command: python.exe -m pytest -q
-# started: 2026-12-08T13:37:31Z
+# started: 2026-12-08T14:28:16Z
 # cwd: <repo root>
 ........................................................................ [ 38%]
 ....ss.................................................................. [ 76%]
@@ -11,7 +11,7 @@
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
 =========================== short test summary info ===========================
-SKIPPED [1] tests\test_pg16.py:26: CRM_TEST_PG_URL is not set; PostgreSQL checks are skipped
-SKIPPED [1] tests\test_pg16.py:64: CRM_TEST_PG_URL is not set; PostgreSQL checks are skipped
-186 passed, 2 skipped, 1 warning in 1.89s
+SKIPPED [1] tests\test_pg16.py:30: PG-only checks are skipped offline: timestamp with time zone storage and cross-database foreign key behaviour need a real PostgreSQL 16; set CRM_TEST_PG_URL to run them
+SKIPPED [1] tests\test_pg16.py:68: PG-only checks are skipped offline: timestamp with time zone storage and cross-database foreign key behaviour need a real PostgreSQL 16; set CRM_TEST_PG_URL to run them
+186 passed, 2 skipped, 1 warning in 1.79s
 EXIT=0

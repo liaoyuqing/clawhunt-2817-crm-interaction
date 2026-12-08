@@ -1,14 +1,12 @@
 # command: python.exe tools/fold_evidence.py
-# started: 2026-12-08T13:37:32Z
+# started: 2026-12-08T14:28:17Z
 # cwd: <repo root>
-FOLD|case=three_newlines|input_nl=3|output_nl=2|result=a\n\nb|expect=a\n\nb|PASS
-FOLD|case=four_newlines|input_nl=4|output_nl=2|result=a\n\nb|expect=a\n\nb|PASS
-FOLD|case=six_newlines|input_nl=6|output_nl=2|result=a\n\nb|expect=a\n\nb|PASS
-FOLD|case=two_newlines_unchanged|input_nl=2|output_nl=2|result=a\n\nb|expect=a\n\nb|PASS
-FOLD|case=single_newline_unchanged|input_nl=1|output_nl=1|result=a\nb|expect=a\nb|PASS
-FOLD|case=blank_only|input_nl=4|output_nl=0|result=<empty>|expect=422 empty|actual=422 empty|PASS
-FOLD|case=length_after_fold_5000|input_len=5001|output_len=5000|expect=accepted|actual=accepted|PASS
-FOLD|case=length_after_fold_5001|input_len=5001|output_len=5001|expect=422 too_long|actual=422 too_long|PASS
+FOLD|case=one_blank_line|input_nl=2|input_blank=1|output_nl=2|output_blank=1|result=a\n\nb|expect=a\n\nb|PASS
+FOLD|case=two_blank_lines|input_nl=3|input_blank=2|output_nl=3|output_blank=2|result=a\n\n\nb|expect=a\n\n\nb|PASS
+FOLD|case=three_blank_lines|input_nl=4|input_blank=3|output_nl=2|output_blank=1|result=a\n\nb|expect=a\n\nb|PASS
+FOLD|case=four_blank_lines|input_nl=5|input_blank=4|output_nl=2|output_blank=1|result=a\n\nb|expect=a\n\nb|PASS
+FOLD|case=six_line_feeds|input_nl=6|input_blank=5|output_nl=2|output_blank=1|result=a\n\nb|expect=a\n\nb|PASS
+FOLD|case=blank_only|input_nl=4|input_blank=3|output_nl=0|output_blank=0|result=<empty>|expect=422 empty|actual=422 empty|PASS
 FOLD_TABLE: PASS
-ROWS=8 FAILED=0
+ROWS=6 FAILED=0
 EXIT=0

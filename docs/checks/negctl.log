@@ -1,5 +1,5 @@
 # command: python.exe tools/negctl.py
-# started: 2026-12-08T13:37:38Z
+# started: 2026-12-08T14:28:22Z
 # cwd: <repo root>
 MUTATION|name=future_slack_default_5_to_60|target=AC1|file=crm/config.py|exit=1|expected=nonzero|detected=PASS
   first failure: AC1|case=now_plus_5min_1s|expect=status 422 code CRM_OCCURRED_AT_OUT_OF_RANGE|actual=status 201|FAIL

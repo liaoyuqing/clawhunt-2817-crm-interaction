@@ -9,9 +9,9 @@ STEP|pytest-sqlite.log|exit=0
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
 =========================== short test summary info ===========================
-SKIPPED [1] tests\test_pg16.py:26: CRM_TEST_PG_URL is not set; PostgreSQL checks are skipped
-SKIPPED [1] tests\test_pg16.py:64: CRM_TEST_PG_URL is not set; PostgreSQL checks are skipped
-186 passed, 2 skipped, 1 warning in 1.89s
+SKIPPED [1] tests\test_pg16.py:30: PG-only checks are skipped offline: timestamp with time zone storage and cross-database foreign key behaviour need a real PostgreSQL 16; set CRM_TEST_PG_URL to run them
+SKIPPED [1] tests\test_pg16.py:68: PG-only checks are skipped offline: timestamp with time zone storage and cross-database foreign key behaviour need a real PostgreSQL 16; set CRM_TEST_PG_URL to run them
+186 passed, 2 skipped, 1 warning in 1.79s
 STEP|ac-evidence.log|exit=0
 AC4|case=system_summary_immutable|expect=status 409 code CRM_SUMMARY_IMMUTABLE|actual=status 409 code CRM_SUMMARY_IMMUTABLE|PASS
 ROWS=44 FAILED=0
@@ -20,12 +20,19 @@ AC_EVIDENCE: PASS
   from starlette.testclient import TestClient as TestClient  # noqa
 dev auth mode: bare identity headers are trusted; never run this mode in production
 STEP|fold-table.log|exit=0
-FOLD|case=single_newline_unchanged|input_nl=1|output_nl=1|result=a\nb|expect=a\nb|PASS
-FOLD|case=blank_only|input_nl=4|output_nl=0|result=<empty>|expect=422 empty|actual=422 empty|PASS
-FOLD|case=length_after_fold_5000|input_len=5001|output_len=5000|expect=accepted|actual=accepted|PASS
-FOLD|case=length_after_fold_5001|input_len=5001|output_len=5001|expect=422 too_long|actual=422 too_long|PASS
+FOLD|case=three_blank_lines|input_nl=4|input_blank=3|output_nl=2|output_blank=1|result=a\n\nb|expect=a\n\nb|PASS
+FOLD|case=four_blank_lines|input_nl=5|input_blank=4|output_nl=2|output_blank=1|result=a\n\nb|expect=a\n\nb|PASS
+FOLD|case=six_line_feeds|input_nl=6|input_blank=5|output_nl=2|output_blank=1|result=a\n\nb|expect=a\n\nb|PASS
+FOLD|case=blank_only|input_nl=4|input_blank=3|output_nl=0|output_blank=0|result=<empty>|expect=422 empty|actual=422 empty|PASS
 FOLD_TABLE: PASS
-ROWS=8 FAILED=0
+ROWS=6 FAILED=0
+STEP|mask-count.log|exit=0
+MASK|case=id_card_only|expect_count=1|actual_count=1|result=证件号 [已隐藏] 已核|PASS
+MASK|case=bank_card_16_only|expect_count=1|actual_count=1|result=卡号 [已隐藏]|PASS
+MASK|case=id_card_and_bank_card|expect_count=2|actual_count=2|result=证件号 [已隐藏] 卡号 [已隐藏]|PASS
+MASK|case=id_card_with_16_digit_prefix|expect_count=1|actual_count=1|result=[已隐藏]|PASS
+MASK_COUNT: PASS
+ROWS=4 FAILED=0
 STEP|auth-matrix.log|exit=0
 AUTH|case=dev_mode_bare_headers|expect=status 201|actual=status 201|PASS
 AUTH_MATRIX: PASS
@@ -46,6 +53,6 @@ STEP|pytest-pg16.log|exit=0
     from starlette.testclient import TestClient as TestClient  # noqa
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-188 passed, 1 warning in 70.50s (0:01:10)
-SUMMARY|pytest-sqlite=0|ac-evidence=0|fold-table=0|auth-matrix=0|negctl=0|pytest-pg16=0
+188 passed, 1 warning in 58.90s
+SUMMARY|pytest-sqlite=0|ac-evidence=0|fold-table=0|mask-count=0|auth-matrix=0|negctl=0|pytest-pg16=0
 RUN_CHECKS: PASS

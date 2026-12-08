@@ -142,6 +142,12 @@ def main() -> int:
     )
     results.append(
         (
+            "mask-count",
+            run_step("mask-count.log", [interpreter, "tools/mask_count.py"], unset=("CRM_TEST_PG_URL",)),
+        )
+    )
+    results.append(
+        (
             "auth-matrix",
             run_step("auth-matrix.log", [interpreter, "tools/auth_matrix.py"], unset=("CRM_TEST_PG_URL",)),
         )

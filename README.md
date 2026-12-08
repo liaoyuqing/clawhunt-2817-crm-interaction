@@ -26,7 +26,8 @@ tests/                    参数化单测 + 接口测试（含负向用例与安
 tools/
   run_checks.py           复跑并生成 docs/checks/*.log（唯一入口）
   ac_evidence.py          逐 AC 证据表（真实 HTTP 调用）
-  fold_evidence.py        空行折叠表：输入换行数 → 输出换行数
+  fold_evidence.py        空行折叠表：输入换行数/空行数 → 输出换行数/空行数
+  mask_count.py           掩码计数表：同一串号码只计一次
   auth_matrix.py          鉴权安全矩阵 6 条（验签、篡改、过期、fail-closed、dev）
   negctl.py               变异自检：改坏规则，要求证据变红
 docs/checks/              真实运行日志（提交在仓库里）
@@ -42,17 +43,18 @@ pip install -r requirements.txt
 python tools/run_checks.py
 ```
 
-`tools/run_checks.py` 依次执行：环境版本 → SQLite 全量测试 → 逐 AC 证据 → 空行折叠表 → 鉴权安全矩阵 → 变异自检 →（可选）PostgreSQL 16 测试，全部输出写入 `docs/checks/`，结束时打印 `RUN_CHECKS: PASS` 并以 0 退出。
+`tools/run_checks.py` 依次执行：环境版本 → SQLite 全量测试 → 逐 AC 证据 → 空行折叠表 → 掩码计数表 → 鉴权安全矩阵 → 变异自检 →（可选）PostgreSQL 16 测试，全部输出写入 `docs/checks/`，结束时打印 `RUN_CHECKS: PASS` 并以 0 退出。
 
 单独跑某一项：
 
 ```bash
-python -m pytest -q                      # 全量接口与规则测试
+python -m pytest -q                      # 离线全量：186 passed, 2 skipped
 python tools/ac_evidence.py              # 逐 AC 证据（44 行 PASS）
-python tools/fold_evidence.py            # 空行折叠 8 行（含换行计数）
+python tools/fold_evidence.py            # 空行折叠 6 行（含换行/空行计数）
+python tools/mask_count.py               # 掩码计数 4 行（同一串只计一次）
 python tools/auth_matrix.py              # 鉴权安全矩阵 6 行
 python tools/negctl.py                   # 4 个变异，全部必须被检出
-python -m pytest -q -s                   # 设了 CRM_TEST_PG_URL 时连库一起验
+python -m pytest -q -s                   # 设了 CRM_TEST_PG_URL 时连库一起验（188 passed）
 ```
 
 PostgreSQL 16 验证需要连接串，只从环境变量读取，不写进任何文件：
@@ -64,7 +66,14 @@ export CRM_TEST_PG_URL='postgresql+psycopg://<credentials>@<host>:5432/<database
 $env:CRM_TEST_PG_URL='postgresql+psycopg://<credentials>@<host>:5432/<database>'
 ```
 
-未设置该变量时，两条 PostgreSQL 用例自动 skip，其余用例照常运行。
+两条路径与预期数字：
+
+| 路径 | 命令 | 预期 |
+| --- | --- | --- |
+| 离线（不需要 PostgreSQL） | `pip install -r requirements.txt && python -m pytest -q` | **186 passed, 2 skipped** |
+| 连库（PostgreSQL 16） | 设 `CRM_TEST_PG_URL` 后 `python tools/run_checks.py` | **188 passed**（实测 PostgreSQL 16.16） |
+
+离线时两条 PG 专属用例显式 SKIP，skip 理由写在 `tests/test_pg16.py`：`timestamp with time zone` 存储与跨库外键行为只有真 PostgreSQL 16 能验，跳过 ≠ 未验证——离线路径覆盖全部规则与接口用例，连库路径额外覆盖这 2 条。
 
 起服务（生产模式必须给签名密钥，否则启动即失败）：
 
@@ -118,13 +127,13 @@ python -m crm            # 默认端口 8080，可用 CRM_PORT / CRM_HOST 覆盖
 | 顺序 | ① `\r\n`/`\r` 归一成 `\n` → ② 删控制字符（保留 `\n`）→ ③ 掩身份证 → ④ 掩银行卡 → ⑤ 去首尾空白（strip）→ ⑥ 折叠空行 → ⑦ 长度校验；strip 在折叠之前，所以全是空白/换行的纪要会先变成空串，再报 `empty` |
 | 空白 | 去首尾空白（含全角空格、`\r\n`、制表符） |
 | 控制字符 | 删除 C0/C1 控制字符（保留 `\n` 用于分段） |
-| 空行 | **「一个空行」= 两个换行符 `\n\n`**；连续 ≥3 个换行折叠为**恰好 `\n\n`**（1 个空行，不是 2 个）；2 个换行原样；1 个换行原样。代码锚点：`BLANK_LINE_RUN_RE = re.compile(r"\n{3,}")` 与 `crm/validation/interaction.py` 的 `text = BLANK_LINE_RUN_RE.sub("\n\n", text)` |
+| 空行 | **「一个空行」= 两个换行符 `\n\n`；两个空行 = 三个换行 `\n\n\n`**。按空行计数：1 个空行原样、2 个空行原样、**3 个及以上空行（即 ≥4 个连续换行）折叠为恰好 1 个空行 `\n\n`**。代码锚点：`BLANK_LINE_RUN_RE = re.compile(r"\n{4,}")` 与 `crm/validation/interaction.py` 的 `text = BLANK_LINE_RUN_RE.sub("\n\n", text)`（在 strip 之后执行） |
 | 身份证 | 18 位（末位可为 `X`/`x`）且出生日期、地区码合法 → 替换为 `[已隐藏]` |
 | 银行卡 | 16–19 位连续数字 → 替换为 `[已隐藏]` |
-| 计数 | `masked_count` = 实际替换次数，同一号码出现两次记 2 |
+| 计数 | 替换按顺序进行：先把 18 位身份证号替换为 `[已隐藏]`，再在**已替换后的文本**上匹配 16–19 位卡号；因此同一串 18 位号码只计 1 次（它的前 16 位不会再被当卡号命中）。`masked_count` = 两次 `subn` 的命中数之和，对同一串不会重复计数；同一号码在不同位置出现两次才记 2 |
 | 长度 | **按折叠后的文本**计 1–5000 字符（恰好 5000 通过、5001 拒绝）；空或超长 → 422 `CRM_SUMMARY_INVALID`，details.reason 为 `empty` / `too_long` |
 
-证据：`AC2` 的 6 行，包括 `[已隐藏]` 原文、`masked_count=2`、同号两次记 2、无号码记 0，以及「18 位号码末位为 X」这个只能被身份证规则命中的隔离用例。空行折叠另有 `docs/checks/fold-table.log` 8 行（`input_nl=4 output_nl=2` 这类计数直接影响评审读法），由 `tools/fold_evidence.py` 生成。
+证据：`AC2` 的 6 行，包括 `[已隐藏]` 原文、`masked_count=2`、同号两次记 2、无号码记 0，以及「18 位号码末位为 X」这个只能被身份证规则命中的隔离用例。空行折叠另有 `docs/checks/fold-table.log` 6 行（逐行打印 `input_nl` / `input_blank` / `output_nl` / `output_blank`，「空行 = 两个换行」的口径靠这些计数直读），由 `tools/fold_evidence.py` 生成；掩码计数有 `docs/checks/mask-count.log` 4 行，其中 `id_card_with_16_digit_prefix` 证明 18 位号码不会被当卡号第二次命中。
 
 ### 3. 类型与时长（AC3）
 
@@ -211,7 +220,7 @@ python -m crm            # 默认端口 8080，可用 CRM_PORT / CRM_HOST 覆盖
 | AC | 实现 | 测试 | 证据命令 |
 | --- | --- | --- | --- |
 | AC1 时间口径 | `validation/interaction.py` 的 `normalize_occurred_at` | `test_validation_unit.py::test_occurred_at_*`、`test_api_single.py::test_ac1_*` | `python tools/ac_evidence.py --only AC1` |
-| AC2 纪要清洗 | `clean_summary`、`validate_summary_length` | `test_validation_unit.py::test_blank_line_folding_table`、`test_ac2_*` | `python tools/ac_evidence.py --only AC2` + `python tools/fold_evidence.py` |
+| AC2 纪要清洗 | `clean_summary`、`validate_summary_length` | `test_validation_unit.py::test_blank_line_folding_table`、`test_ac2_*` | `python tools/ac_evidence.py --only AC2` + `python tools/fold_evidence.py` + `python tools/mask_count.py` |
 | AC3 类型与时长 | `validate_type`、`validate_duration` | `test_validation_unit.py::test_duration_rules`、`test_ac3_*` | `python tools/ac_evidence.py --only AC3` |
 | AC4 编辑窗口 | `assert_editable`、`edit_deadline` | `test_validation_unit.py::test_edit_window`、`test_api_update.py` | `python tools/ac_evidence.py --only AC4` |
 

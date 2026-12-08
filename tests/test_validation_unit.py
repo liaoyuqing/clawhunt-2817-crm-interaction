@@ -165,7 +165,7 @@ def test_occurred_at_garbage_is_rejected(value):
     [
         ("  纪要  ", "纪要", 0),
         ("a\x00b\x07c", "abc", 0),
-        ("第一行\n\n\n第二行", "第一行\n\n第二行", 0),
+        ("第一行\n\n\n第二行", "第一行\n\n\n第二行", 0),
         ("第一行\n\n\n\n\n第二行", "第一行\n\n第二行", 0),
         ("第一行\n\n第二行", "第一行\n\n第二行", 0),
         ("\r\n\r\n甲\r\n", "甲", 0),
@@ -532,17 +532,18 @@ def test_clock_advances_explicitly():
     assert clock.now() == FROZEN_NOW
 
 # --- blank line folding table -------------------------------------------------
-# One blank line is exactly two line feeds. The order says "three or more blank
-# lines collapse into one"; read as line feeds that means "\n{3,}" -> "\n\n",
-# which keeps exactly one blank line and never two. The table below pins both
-# the text and the line feed counts, so a change of reading cannot pass silently.
+# A blank line is exactly two line feeds. The order says "three or more blank
+# lines collapse into one blank line"; counted in line feeds that means
+# "\n{4,}" -> "\n\n". One blank line (two line feeds) and two blank lines
+# (three line feeds) stay untouched, so the table pins both the text and the
+# line feed counts and a change of reading cannot pass silently.
 
 FOLD_CASES = (
-    ("three_newlines", "a\n\n\nb", "a\n\nb", 3, 2),
-    ("four_newlines", "a\n\n\n\nb", "a\n\nb", 4, 2),
-    ("six_newlines", "a\n\n\n\n\n\nb", "a\n\nb", 6, 2),
-    ("two_newlines_unchanged", "a\n\nb", "a\n\nb", 2, 2),
-    ("single_newline_unchanged", "a\nb", "a\nb", 1, 1),
+    ("one_blank_line", "a\n\nb", "a\n\nb", 2, 2),
+    ("two_blank_lines", "a\n\n\nb", "a\n\n\nb", 3, 3),
+    ("three_blank_lines", "a\n\n\n\nb", "a\n\nb", 4, 2),
+    ("four_blank_lines", "a\n\n\n\n\nb", "a\n\nb", 5, 2),
+    ("six_line_feeds", "a\n\n\n\n\n\nb", "a\n\nb", 6, 2),
 )
 
 
@@ -576,9 +577,11 @@ def test_blank_only_summary_is_empty_after_cleaning():
 
 
 def test_summary_length_is_measured_after_folding():
-    # 2500 + 2 (folded run) + 2498 == exactly 5000 characters.
-    exactly = "a" * 2500 + "\n\n\n" + "b" * 2498
+    # Four line feeds = three blank lines, collapsed to one blank line: the
+    # folded run costs 2 characters, so 2500 + 2 + 2498 == exactly 5000.
+    exactly = "a" * 2500 + "\n\n\n\n" + "b" * 2498
     folded, _ = rules.clean_summary(exactly)
+    assert folded.count("\n") == 2
     assert len(folded) == 5000
     rules.validate_summary_length(folded, min_len=1, max_len=5000)
     error = expect_error(
@@ -586,4 +589,9 @@ def test_summary_length_is_measured_after_folding():
     )
     assert error.details["reason"] == "too_long"
     assert error.details["length"] == 5001
+    # Three line feeds = two blank lines, kept as is, and counted by length.
+    kept, _ = rules.clean_summary("a" * 2500 + "\n\n\n" + "b" * 2498)
+    assert kept.count("\n") == 3
+    assert len(kept) == 5001
+
 

@@ -1,5 +1,5 @@
 # command: python.exe -m pytest -q -s
-# started: 2026-12-08T13:38:49Z
+# started: 2026-12-08T14:29:23Z
 # cwd: <repo root>
 ............................................................................pg_version=PostgreSQL 16.16
 occurred_at.data_type=timestamp with time zone
@@ -14,5 +14,5 @@ stored_masked_count=1
     from starlette.testclient import TestClient as TestClient  # noqa
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-188 passed, 1 warning in 70.50s (0:01:10)
+188 passed, 1 warning in 58.90s
 EXIT=0

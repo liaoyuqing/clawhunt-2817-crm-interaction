@@ -1,5 +1,5 @@
 # command: python.exe tools/auth_matrix.py
-# started: 2026-12-08T13:37:33Z
+# started: 2026-12-08T14:28:18Z
 # cwd: <repo root>
 AUTH|case=bare_headers_claim_manage|expect=status 401 code AUTH_SIGNATURE_MISSING|actual=status 401 code AUTH_SIGNATURE_MISSING|PASS
 AUTH|case=forged_signature|expect=status 401 code AUTH_SIGNATURE_INVALID|actual=status 401 code AUTH_SIGNATURE_INVALID|PASS

@@ -112,7 +112,7 @@ def test_system_record_allows_other_fields(client, seeded):
 
 def test_update_cleans_and_remasks_summary(client, seeded):
     created = create(client)
-    new_summary = "  身份证 " + FAKE_ID_CARD + " 卡片 " + FAKE_BANK_CARD_16 + "  \n\n\n尾行  "
+    new_summary = "  身份证 " + FAKE_ID_CARD + " 卡片 " + FAKE_BANK_CARD_16 + "  \n\n\n\n尾行  "
     response = patch(client, created["id"], {"summary": new_summary})
     assert response.status_code == 200, response.text
     body = response.json()

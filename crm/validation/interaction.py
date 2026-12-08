@@ -31,8 +31,9 @@ FORBIDDEN_DURATION_TYPES = ("email",)
 # paragraph separator. CR is folded into LF before this rule runs.
 CONTROL_CHARS_RE = re.compile(r"[\x00-\x09\x0b-\x1f\x7f-\x9f]")
 
-# Three or more consecutive line feeds collapse into exactly one blank line.
-BLANK_LINE_RUN_RE = re.compile(r"\n{3,}")
+# A blank line is exactly two line feeds. Three or more blank lines (that is
+# four or more consecutive line feeds) collapse into exactly one blank line.
+BLANK_LINE_RUN_RE = re.compile(r"\n{4,}")
 
 # 18-digit resident identity number: area code, birth date, sequence, check
 # character. Digit lookarounds stop the pattern from biting into longer runs.
@@ -162,9 +163,10 @@ def clean_summary(raw: str) -> tuple[str, int]:
     """Clean a summary and count the masked segments.
 
     Rules, in order: CRLF/CR -> LF; drop control characters except LF; mask
-    18-digit identity numbers then 16-19 digit bank card numbers with the
-    mask token; strip leading and trailing whitespace; collapse runs of three
-    or more line feeds into one blank line.
+    18-digit identity numbers, then mask 16-19 digit bank card numbers in the
+    already masked text (so one number is counted once); strip leading and
+    trailing whitespace; collapse three or more blank lines (four or more line
+    feeds) into one blank line.
     """
     if raw is None:
         raise CrmError(

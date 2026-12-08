@@ -17,7 +17,11 @@ from tests.support import FAKE_ID_CARD, headers, payload
 
 pytestmark = pytest.mark.skipif(
     not os.environ.get("CRM_TEST_PG_URL"),
-    reason="CRM_TEST_PG_URL is not set; PostgreSQL checks are skipped",
+    reason=(
+        "PG-only checks are skipped offline: timestamp with time zone storage and "
+        "cross-database foreign key behaviour need a real PostgreSQL 16; set "
+        "CRM_TEST_PG_URL to run them"
+    ),
 )
 
 URL = "/api/v1/crm/interactions"
