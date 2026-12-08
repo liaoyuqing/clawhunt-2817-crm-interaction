@@ -1,0 +1,20 @@
+# command: python.exe tools/negctl.py
+# started: 2026-12-08T12:55:10Z
+# cwd: <repo root>
+MUTATION|name=future_slack_default_5_to_60|target=AC1|file=crm/config.py|exit=1|expected=nonzero|detected=PASS
+  first failure: AC1|case=now_plus_5min_1s|expect=status 422 code CRM_OCCURRED_AT_OUT_OF_RANGE|actual=status 201|FAIL
+  first failure: AC1|case=now_plus_6min|expect=status 422 code CRM_OCCURRED_AT_OUT_OF_RANGE|actual=status 201|FAIL
+  first failure: AC_EVIDENCE: FAIL
+MUTATION|name=id_card_masking_disabled|target=AC2|file=crm/validation/interaction.py|exit=1|expected=nonzero|detected=PASS
+  first failure: AC2|case=id_card_with_x_masked|expect=证件号 [已隐藏]|actual=证件号 [已隐藏]X|FAIL
+  first failure: AC_EVIDENCE: FAIL
+MUTATION|name=duration_required_removed|target=AC3|file=crm/validation/interaction.py|exit=1|expected=nonzero|detected=PASS
+  first failure: AC3|case=call_without_duration|expect=status 422 code CRM_DURATION_REQUIRED|actual=status 201|FAIL
+  first failure: AC3|case=meeting_without_duration|expect=status 422 code CRM_DURATION_REQUIRED|actual=status 201|FAIL
+  first failure: AC_EVIDENCE: FAIL
+MUTATION|name=edit_window_doubled|target=AC4|file=crm/validation/interaction.py|exit=1|expected=nonzero|detected=PASS
+  first failure: AC4|case=day_7_plus_1s_edit|expect=status 409 code CRM_INTERACTION_LOCKED|actual=status 200|FAIL
+  first failure: AC4|case=day_8_edit|expect=status 409 code CRM_INTERACTION_LOCKED|actual=status 200|FAIL
+  first failure: AC4|case=day_8_locked_after|expect=2026-12-15T12:00:00Z|actual=?|FAIL
+NEGCTL: PASS (4/4)
+EXIT=0

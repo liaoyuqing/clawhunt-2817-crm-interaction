@@ -1,0 +1,41 @@
+"""Field cleaning and consistency rules for CRM interactions."""
+
+from crm.validation.interaction import (  # noqa: F401
+    BANK_CARD_RE,
+    ID_CARD_RE,
+    INTERACTION_TYPES,
+    MASK_TOKEN,
+    PreparedWrite,
+    RelationResolver,
+    assert_editable,
+    clean_summary,
+    edit_deadline,
+    normalize_occurred_at,
+    prepare_write,
+    shift_years,
+    validate_duration,
+    validate_next_action,
+    validate_relations,
+    validate_summary_length,
+    validate_type,
+)
+
+__all__ = [
+    "BANK_CARD_RE",
+    "ID_CARD_RE",
+    "INTERACTION_TYPES",
+    "MASK_TOKEN",
+    "PreparedWrite",
+    "RelationResolver",
+    "assert_editable",
+    "clean_summary",
+    "edit_deadline",
+    "normalize_occurred_at",
+    "prepare_write",
+    "shift_years",
+    "validate_duration",
+    "validate_next_action",
+    "validate_relations",
+    "validate_summary_length",
+    "validate_type",
+]

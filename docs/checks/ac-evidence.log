@@ -1,0 +1,52 @@
+# command: python.exe tools/ac_evidence.py
+# started: 2026-12-08T12:55:05Z
+# cwd: <repo root>
+AC1|case=now_plus_4min|expect=status 201|actual=status 201|PASS
+AC1|case=now_plus_5min|expect=status 201|actual=status 201|PASS
+AC1|case=now_plus_5min_1s|expect=status 422 code CRM_OCCURRED_AT_OUT_OF_RANGE|actual=status 422 code CRM_OCCURRED_AT_OUT_OF_RANGE|PASS
+AC1|case=now_plus_6min|expect=status 422 code CRM_OCCURRED_AT_OUT_OF_RANGE|actual=status 422 code CRM_OCCURRED_AT_OUT_OF_RANGE|PASS
+AC1|case=minus_3_calendar_years|expect=status 201|actual=status 201|PASS
+AC1|case=minus_3_calendar_years_1s|expect=status 422 code CRM_OCCURRED_AT_OUT_OF_RANGE|actual=status 422 code CRM_OCCURRED_AT_OUT_OF_RANGE|PASS
+AC1|case=naive_shanghai_20_00_to_utc|expect=2026-12-08T12:00:00Z|actual=2026-12-08T12:00:00Z|PASS
+AC1|case=db_raw_stored_wall_clock|expect=2026-12-08 12:00:00|actual=2026-12-08 12:00:00|PASS
+AC2|case=id_and_bank_masked_count|expect=2|actual=2|PASS
+AC2|case=masked_summary_text|expect=身份证 [已隐藏]，收款卡 [已隐藏]。|actual=身份证 [已隐藏]，收款卡 [已隐藏]。|PASS
+AC2|case=raw_digits_left_in_summary|expect=no|actual=no|PASS
+AC2|case=id_card_with_x_masked|expect=证件号 [已隐藏]|actual=证件号 [已隐藏]|PASS
+AC2|case=same_number_twice_counts_two|expect=2|actual=2|PASS
+AC2|case=no_number_counts_zero|expect=0|actual=0|PASS
+AC3|case=call_without_duration|expect=status 422 code CRM_DURATION_REQUIRED|actual=status 422 code CRM_DURATION_REQUIRED|PASS
+AC3|case=meeting_without_duration|expect=status 422 code CRM_DURATION_REQUIRED|actual=status 422 code CRM_DURATION_REQUIRED|PASS
+AC3|case=email_with_duration|expect=status 422 code CRM_DURATION_NOT_ALLOWED|actual=status 422 code CRM_DURATION_NOT_ALLOWED|PASS
+AC3|case=call_with_duration|expect=status 201|actual=status 201|PASS
+AC3|case=visit_without_duration|expect=status 201|actual=status 201|PASS
+AC3|case=event_with_duration|expect=status 201|actual=status 201|PASS
+R-NEXT|case=due_without_action|expect=status 422 code CRM_NEXT_ACTION_REQUIRED|actual=status 422 code CRM_NEXT_ACTION_REQUIRED|PASS
+R-NEXT|case=due_on_occurred_day|expect=status 201|actual=status 201|PASS
+R-NEXT|case=due_plus_180_days|expect=status 201|actual=status 201|PASS
+R-NEXT|case=due_plus_181_days|expect=status 422 code CRM_NEXT_ACTION_OUT_OF_RANGE|actual=status 422 code CRM_NEXT_ACTION_OUT_OF_RANGE|PASS
+R-NEXT|case=due_before_occurred_day|expect=status 422 code CRM_NEXT_ACTION_OUT_OF_RANGE|actual=status 422 code CRM_NEXT_ACTION_OUT_OF_RANGE|PASS
+R-REL|case=contact_same_company|expect=status 201|actual=status 201|PASS
+R-REL|case=contact_other_company|expect=status 422 code CRM_RELATION_MISMATCH|actual=status 422 code CRM_RELATION_MISMATCH|PASS
+R-REL|case=opportunity_other_company|expect=status 422 code CRM_RELATION_MISMATCH|actual=status 422 code CRM_RELATION_MISMATCH|PASS
+R-REL|case=lead_other_company|expect=status 422 code CRM_RELATION_MISMATCH|actual=status 422 code CRM_RELATION_MISMATCH|PASS
+R-REL|case=lead_not_linked|expect=status 201|actual=status 201|PASS
+R-REL|case=unknown_contact|expect=status 422 code CRM_RELATION_NOT_FOUND|actual=status 422 code CRM_RELATION_NOT_FOUND|PASS
+R-BULK|case=two_items_created|expect=status 201|actual=status 201|PASS
+R-BULK|case=bulk_count|expect=2|actual=2|PASS
+R-BULK|case=bulk_masked_total|expect=1|actual=1|PASS
+R-BULK|case=bad_item_status|expect=status 422 code CRM_DURATION_REQUIRED|actual=status 422 code CRM_DURATION_REQUIRED|PASS
+R-BULK|case=bad_item_index|expect=1|actual=1|PASS
+R-BULK|case=rows_inserted_by_failed_batch|expect=0|actual=0|PASS
+R-BULK|case=total_rows_after_good_batch_only|expect=17|actual=17|PASS
+AC4|case=day_7_exact_edit|expect=status 200|actual=status 200|PASS
+AC4|case=day_7_plus_1s_edit|expect=status 409 code CRM_INTERACTION_LOCKED|actual=status 409 code CRM_INTERACTION_LOCKED|PASS
+AC4|case=day_8_edit|expect=status 409 code CRM_INTERACTION_LOCKED|actual=status 409 code CRM_INTERACTION_LOCKED|PASS
+AC4|case=day_8_locked_after|expect=2026-12-15T12:00:00Z|actual=2026-12-15T12:00:00Z|PASS
+AC4|case=day_8_edit_with_manage|expect=status 200|actual=status 200|PASS
+AC4|case=system_summary_immutable|expect=status 409 code CRM_SUMMARY_IMMUTABLE|actual=status 409 code CRM_SUMMARY_IMMUTABLE|PASS
+ROWS=44 FAILED=0
+AC_EVIDENCE: PASS
+<path> StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+EXIT=0

@@ -1,0 +1,45 @@
+AC|状态项|期望值|实测值|证据文件
+AC1|now_plus_4min|status 201|status 201|docs/checks/ac-evidence.log
+AC1|now_plus_5min|status 201|status 201|docs/checks/ac-evidence.log
+AC1|now_plus_5min_1s|status 422 code CRM_OCCURRED_AT_OUT_OF_RANGE|status 422 code CRM_OCCURRED_AT_OUT_OF_RANGE|docs/checks/ac-evidence.log
+AC1|now_plus_6min|status 422 code CRM_OCCURRED_AT_OUT_OF_RANGE|status 422 code CRM_OCCURRED_AT_OUT_OF_RANGE|docs/checks/ac-evidence.log
+AC1|minus_3_calendar_years|status 201|status 201|docs/checks/ac-evidence.log
+AC1|minus_3_calendar_years_1s|status 422 code CRM_OCCURRED_AT_OUT_OF_RANGE|status 422 code CRM_OCCURRED_AT_OUT_OF_RANGE|docs/checks/ac-evidence.log
+AC1|naive_shanghai_20_00_to_utc|2026-12-08T12:00:00Z|2026-12-08T12:00:00Z|docs/checks/ac-evidence.log
+AC1|db_raw_stored_wall_clock|2026-12-08 12:00:00|2026-12-08 12:00:00|docs/checks/ac-evidence.log
+AC2|id_and_bank_masked_count|2|2|docs/checks/ac-evidence.log
+AC2|masked_summary_text|身份证 [已隐藏]，收款卡 [已隐藏]。|身份证 [已隐藏]，收款卡 [已隐藏]。|docs/checks/ac-evidence.log
+AC2|raw_digits_left_in_summary|no|no|docs/checks/ac-evidence.log
+AC2|id_card_with_x_masked|证件号 [已隐藏]|证件号 [已隐藏]|docs/checks/ac-evidence.log
+AC2|same_number_twice_counts_two|2|2|docs/checks/ac-evidence.log
+AC2|no_number_counts_zero|0|0|docs/checks/ac-evidence.log
+AC3|call_without_duration|status 422 code CRM_DURATION_REQUIRED|status 422 code CRM_DURATION_REQUIRED|docs/checks/ac-evidence.log
+AC3|meeting_without_duration|status 422 code CRM_DURATION_REQUIRED|status 422 code CRM_DURATION_REQUIRED|docs/checks/ac-evidence.log
+AC3|email_with_duration|status 422 code CRM_DURATION_NOT_ALLOWED|status 422 code CRM_DURATION_NOT_ALLOWED|docs/checks/ac-evidence.log
+AC3|call_with_duration|status 201|status 201|docs/checks/ac-evidence.log
+AC3|visit_without_duration|status 201|status 201|docs/checks/ac-evidence.log
+AC3|event_with_duration|status 201|status 201|docs/checks/ac-evidence.log
+R-NEXT|due_without_action|status 422 code CRM_NEXT_ACTION_REQUIRED|status 422 code CRM_NEXT_ACTION_REQUIRED|docs/checks/ac-evidence.log
+R-NEXT|due_on_occurred_day|status 201|status 201|docs/checks/ac-evidence.log
+R-NEXT|due_plus_180_days|status 201|status 201|docs/checks/ac-evidence.log
+R-NEXT|due_plus_181_days|status 422 code CRM_NEXT_ACTION_OUT_OF_RANGE|status 422 code CRM_NEXT_ACTION_OUT_OF_RANGE|docs/checks/ac-evidence.log
+R-NEXT|due_before_occurred_day|status 422 code CRM_NEXT_ACTION_OUT_OF_RANGE|status 422 code CRM_NEXT_ACTION_OUT_OF_RANGE|docs/checks/ac-evidence.log
+R-REL|contact_same_company|status 201|status 201|docs/checks/ac-evidence.log
+R-REL|contact_other_company|status 422 code CRM_RELATION_MISMATCH|status 422 code CRM_RELATION_MISMATCH|docs/checks/ac-evidence.log
+R-REL|opportunity_other_company|status 422 code CRM_RELATION_MISMATCH|status 422 code CRM_RELATION_MISMATCH|docs/checks/ac-evidence.log
+R-REL|lead_other_company|status 422 code CRM_RELATION_MISMATCH|status 422 code CRM_RELATION_MISMATCH|docs/checks/ac-evidence.log
+R-REL|lead_not_linked|status 201|status 201|docs/checks/ac-evidence.log
+R-REL|unknown_contact|status 422 code CRM_RELATION_NOT_FOUND|status 422 code CRM_RELATION_NOT_FOUND|docs/checks/ac-evidence.log
+R-BULK|two_items_created|status 201|status 201|docs/checks/ac-evidence.log
+R-BULK|bulk_count|2|2|docs/checks/ac-evidence.log
+R-BULK|bulk_masked_total|1|1|docs/checks/ac-evidence.log
+R-BULK|bad_item_status|status 422 code CRM_DURATION_REQUIRED|status 422 code CRM_DURATION_REQUIRED|docs/checks/ac-evidence.log
+R-BULK|bad_item_index|1|1|docs/checks/ac-evidence.log
+R-BULK|rows_inserted_by_failed_batch|0|0|docs/checks/ac-evidence.log
+R-BULK|total_rows_after_good_batch_only|17|17|docs/checks/ac-evidence.log
+AC4|day_7_exact_edit|status 200|status 200|docs/checks/ac-evidence.log
+AC4|day_7_plus_1s_edit|status 409 code CRM_INTERACTION_LOCKED|status 409 code CRM_INTERACTION_LOCKED|docs/checks/ac-evidence.log
+AC4|day_8_edit|status 409 code CRM_INTERACTION_LOCKED|status 409 code CRM_INTERACTION_LOCKED|docs/checks/ac-evidence.log
+AC4|day_8_locked_after|2026-12-15T12:00:00Z|2026-12-15T12:00:00Z|docs/checks/ac-evidence.log
+AC4|day_8_edit_with_manage|status 200|status 200|docs/checks/ac-evidence.log
+AC4|system_summary_immutable|status 409 code CRM_SUMMARY_IMMUTABLE|status 409 code CRM_SUMMARY_IMMUTABLE|docs/checks/ac-evidence.log
